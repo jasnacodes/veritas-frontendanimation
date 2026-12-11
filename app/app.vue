@@ -95,7 +95,7 @@ body {
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--ink);
-  background: radial-gradient(circle at 50% 30%, #ffffff 0%, var(--bg) 70%);
+  background: #fff;
   background-attachment: fixed;
 }
 #scroll-root { position: relative; }
@@ -122,12 +122,13 @@ main { position: relative; z-index: 1; }
   display: flex; align-items: center; padding: 0 8vw;
 }
 .panel.right { justify-content: flex-end; }
-.panel.center { justify-content: center; text-align: center; min-height: 100vh; }
+.panel.center { justify-content: center; align-items: flex-end; text-align: center; min-height: 100vh; padding-bottom: 12vh; }
 .panel.hero { min-height: 100vh; position: relative; }
 
-.copy { max-width: 28rem; }
+.copy { max-width: 24rem; }
 .eyebrow { color: var(--teal); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: .8rem; margin: 0 0 .75rem; }
-h1 { font-size: clamp(2.4rem, 6vw, 4.5rem); line-height: 1.05; margin: 0 0 1rem; }
+h1 { font-size: clamp(2.4rem, 4.6vw, 3.8rem); line-height: 1.05; margin: 0 0 1rem; }
+.panel.hero .copy { max-width: 21rem; }
 h2 { font-size: clamp(1.9rem, 4vw, 3rem); line-height: 1.1; margin: 0 0 1rem; }
 p { font-size: 1.1rem; line-height: 1.6; margin: 0 0 .5rem; }
 
@@ -135,6 +136,6 @@ p { font-size: 1.1rem; line-height: 1.6; margin: 0 0 .5rem; }
 
 @media (max-width: 700px) {
   .panel, .panel.right { justify-content: flex-start; align-items: flex-end; padding-bottom: 12vh; }
-  .panel.center { align-items: center; padding-bottom: 0; }
+  .panel.center { padding-bottom: 12vh; }
 }
 </style>

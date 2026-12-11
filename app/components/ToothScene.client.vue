@@ -11,7 +11,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 const canvasEl = ref<HTMLCanvasElement | null>(null)
 
 let renderer: THREE.WebGLRenderer
-let frame = 0
+let tick: () => void = () => {}
 let ctx: gsap.Context
 let onResize: () => void
 
@@ -27,13 +27,6 @@ function buildTooth() {
     roughness: 0.2,
     clearcoat: 1,
     clearcoatRoughness: 0.12,
-    sheen: 0.4,
-    sheenColor: new THREE.Color('#fff8ee'),
-  })
-  const rootMat = new THREE.MeshPhysicalMaterial({
-    color: '#e6d9c0',
-    roughness: 0.5,
-    clearcoat: 0.25,
   })
 
   const smooth = (a: number, b: number, v: number) => {
@@ -68,24 +61,8 @@ function buildTooth() {
   crownGeo.computeVertexNormals()
   inner.add(new THREE.Mesh(crownGeo, enamel))
 
-  // Roots: tapered cones bent outward and tipped inward slightly.
-  for (const side of [-1, 1]) {
-    const geo = new THREE.ConeGeometry(0.34, 1.7, 40, 24)
-    geo.rotateX(Math.PI) // apex down
-    const p = geo.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < p.count; i++) {
-      const t = (0.85 - p.getY(i)) / 1.7 // 0 at crown, 1 at tip
-      p.setX(i, p.getX(i) + side * (0.22 * t * t - 0.06 * t ** 4))
-      p.setZ(i, p.getZ(i) * (1 - 0.15 * t))
-    }
-    geo.computeVertexNormals()
-    const root = new THREE.Mesh(geo, rootMat)
-    root.position.set(side * 0.36, -1.4, 0)
-    inner.add(root)
-  }
-
   // Centre the whole tooth so it rotates about its middle.
-  inner.position.y = 0.65
+  inner.position.y = -0.1
   group.rotation.set(0.15, 0.3, 0)
   return group
 }
@@ -95,7 +72,7 @@ onMounted(() => {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
   renderer.toneMapping = THREE.ACESFilmicToneMapping
 
   const scene = new THREE.Scene()
@@ -127,12 +104,13 @@ onMounted(() => {
   )
   scene.add(sparkles)
 
+  let fit = 1 // pull the camera back on narrow screens
   onResize = () => {
     const w = window.innerWidth, h = window.innerHeight
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     // Keep the tooth visible on narrow screens.
-    camera.position.z = w < 700 ? 11 : 9
+    fit = w < 700 ? 1.35 : 1
     camera.updateProjectionMatrix()
   }
   onResize()
@@ -140,7 +118,7 @@ onMounted(() => {
 
   gsap.registerPlugin(ScrollTrigger)
 
-  const state = { zoom: camera.position.z, lookY: 0 }
+  const state = { zoom: 7.5, lookY: 0 }
   ctx = gsap.context(() => {
     if (!reduced) {
       const tl = gsap.timeline({
@@ -148,36 +126,37 @@ onMounted(() => {
           trigger: '#scroll-root',
           start: 'top top',
           end: 'bottom bottom',
-          scrub: 1,
+          scrub: 0.6,
         },
         defaults: { ease: 'none' },
       })
-      tl.to(tooth.rotation, { y: Math.PI * 4, x: 0.7, z: 0.25, duration: 1 }, 0)
-        .to(tooth.position, { x: 0, y: 0, duration: 1 }, 0)
-        .to(state, { zoom: 4.4, lookY: 0.25, duration: 0.55 }, 0)
-        .to(state, { zoom: 3, lookY: 0.55, duration: 0.3 }, 0.55)
-        .to(state, { zoom: 8, lookY: 0, duration: 0.15 }, 0.85)
-        .to(tooth.rotation, { x: 0.15, duration: 0.15 }, 0.85)
+      // Each property is driven by one tween at a time, so nothing fights.
+      tl.to(tooth.rotation, { y: Math.PI * 3, duration: 1 }, 0)
+        .to(tooth.rotation, { x: 0.55, z: 0.12, duration: 0.55 }, 0)
+        .to(tooth.rotation, { x: 0.15, z: 0, duration: 0.3 }, 0.7)
+        .to(state, { zoom: 5.6, lookY: 0, duration: 0.5, ease: 'power1.inOut' }, 0)
+        .to(state, { zoom: 4.6, lookY: 0.1, duration: 0.3, ease: 'power1.inOut' }, 0.5)
+        .to(state, { zoom: 9, lookY: -1, duration: 0.2, ease: 'power1.inOut' }, 0.8)
     }
   })
 
+  // Render from GSAP's ticker so scroll updates and drawing share one frame.
   const clock = new THREE.Clock()
-  const tick = () => {
+  tick = () => {
     const t = clock.getElapsedTime()
     if (!reduced) {
       tooth.position.y = Math.sin(t * 0.9) * 0.06
       sparkles.rotation.y = t * 0.03
-      camera.position.z += (state.zoom - camera.position.z) * 0.08
     }
+    camera.position.set(0, state.lookY + 0.2, state.zoom * fit)
     camera.lookAt(0, state.lookY, 0)
     renderer.render(scene, camera)
-    frame = requestAnimationFrame(tick)
   }
-  tick()
+  gsap.ticker.add(tick)
 })
 
 onBeforeUnmount(() => {
-  cancelAnimationFrame(frame)
+  gsap.ticker.remove(tick)
   window.removeEventListener('resize', onResize)
   ctx?.revert()
   renderer?.dispose()
